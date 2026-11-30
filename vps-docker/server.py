@@ -14,6 +14,8 @@ ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "ChangeMeAdmin123")
 API_SECRET = os.environ.get("API_SECRET", "ChangeMeRouterSecret987")
 PORTAL_FILE = os.environ.get("PORTAL_FILE", "/app/guest_portal.html")
 ADMIN_FILE = os.environ.get("ADMIN_FILE", "/app/admin.html")
+ADMIN_CSS_FILE = os.environ.get("ADMIN_CSS_FILE", "/app/admin.css")
+ADMIN_JS_FILE = os.environ.get("ADMIN_JS_FILE", "/app/admin.js")
 DB_PATH = os.environ.get("DB_PATH", "/app/data/portal.db")
 
 SESSIONS = set()
@@ -105,10 +107,10 @@ class Handler(BaseHTTPRequestHandler):
     def _send_json(self, code, payload, extra_headers=None):
         self._send(code, "application/json; charset=utf-8", json.dumps(payload), extra_headers)
 
-    def _read_file(self, path, label):
+    def _read_file(self, path, content_type, label):
         try:
             with open(path, "r", encoding="utf-8") as f:
-                self._send(200, "text/html; charset=utf-8", f.read())
+                self._send(200, content_type, f.read())
         except FileNotFoundError:
             self._send(404, "text/plain", f"{label} not found")
 
@@ -128,11 +130,19 @@ class Handler(BaseHTTPRequestHandler):
         params = urllib.parse.parse_qs(parsed.query)
 
         if parsed.path in ("/", "/portal"):
-            self._read_file(PORTAL_FILE, "guest_portal.html")
+            self._read_file(PORTAL_FILE, "text/html; charset=utf-8", "guest_portal.html")
             return
 
         if parsed.path == "/admin":
-            self._read_file(ADMIN_FILE, "admin.html")
+            self._read_file(ADMIN_FILE, "text/html; charset=utf-8", "admin.html")
+            return
+
+        if parsed.path == "/admin/admin.css":
+            self._read_file(ADMIN_CSS_FILE, "text/css; charset=utf-8", "admin.css")
+            return
+
+        if parsed.path == "/admin/admin.js":
+            self._read_file(ADMIN_JS_FILE, "application/javascript; charset=utf-8", "admin.js")
             return
 
         if parsed.path == "/api/pin":
