@@ -1,6 +1,6 @@
 #!/bin/sh
 # Custom openNDS 10.3+ ThemeSpec handler
-# Fetches HTML & live PIN from Oracle VPS (Coolify) and authenticates natively via openNDS
+# Verifies Guest PIN or Member Username/Password against Oracle VPS (/api/verify)
 
 title="theme_guest"
 
@@ -17,6 +17,7 @@ footer() {
 }
 
 fetch_template() {
+  [ -z "$VPS_BASE_URL" ] && return
   if wget -4 -q -T 3 -O "${CACHE_HTML}.tmp" "${VPS_BASE_URL}/portal" 2>/dev/null && [ -s "${CACHE_HTML}.tmp" ]; then
     mv "${CACHE_HTML}.tmp" "$CACHE_HTML"
   else
@@ -28,15 +29,21 @@ html_escape() {
   printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/"/\&quot;/g; s/|//g'
 }
 
+urlencode() {
+  printf '%s' "$1" | sed 's/%/%25/g; s/&/%26/g; s/=/%3D/g; s/+/%2B/g; s/ /%20/g'
+}
+
 render_page() {
   state="$1"
   err_msg="$2"
+  mode="${3:-pin}"
   safe_user=$(html_escape "$username")
   safe_email=$(html_escape "$emailaddress")
   fetch_template
   if [ -f "$CACHE_HTML" ]; then
     sed \
       -e "s|{{STATE}}|$state|g" \
+      -e "s|{{MODE}}|$mode|g" \
       -e "s|{{ERROR}}|$err_msg|g" \
       -e "s|{{FAS}}|$fas|g" \
       -e "s|{{USERNAME}}|$safe_user|g" \
@@ -45,7 +52,7 @@ render_page() {
   elif [ "$state" = "success" ]; then
     echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:40px'><h2>You're Connected!</h2><p>Your device now has internet access.</p></body></html>"
   else
-    echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:40px'><h2>Guest Wi-Fi</h2><form action='/opennds_preauth/' method='get'><input type='hidden' name='fas' value='$fas'><input name='username' placeholder='Name' required><br><br><input name='emailaddress' type='email' placeholder='Email' required><br><br><input name='guestpin' type='password' placeholder='PIN' required><br><br><button type='submit'>Connect</button></form></body></html>"
+    echo "<!DOCTYPE html><html><body style='font-family:sans-serif;text-align:center;padding:40px'><h2>Guest Wi-Fi</h2><form action='/opennds_preauth/' method='get'><input type='hidden' name='fas' value='$fas'><input type='hidden' name='authmode' value='pin'><input name='username' placeholder='Name' required><br><br><input name='emailaddress' type='email' placeholder='Email' required><br><br><input name='guestpin' type='password' placeholder='PIN' required><br><br><button type='submit'>Connect</button></form></body></html>"
   fi
   exit 0
 }
@@ -53,27 +60,14 @@ render_page() {
 authorize_native() {
   configure_log_location
   . $mountpoint/ndscids/ndsinfo
-  userinfo="$userinfo, user=$username, email=$emailaddress"
+  userinfo="$userinfo, mode=${authmode:-pin}, user=$username, email=$emailaddress"
   auth_log
 }
 
 generate_splash_sequence() {
-  # Fetch live PIN from Oracle VPS (3s timeout); fail-open if unconfigured or unreachable
-  if [ -n "$VPS_BASE_URL" ] && [ -n "$API_SECRET" ]; then
-    LIVE_PIN=$(wget -4 -q -T 3 -O- "${VPS_BASE_URL}/api/pin?secret=${API_SECRET}" 2>/dev/null)
-  else
-    LIVE_PIN=""
-  fi
+  CUR_MODE="${authmode:-pin}"
 
-  # Fail-open if Oracle VPS is unreachable
-  if [ -z "$LIVE_PIN" ]; then
-    username="${username:-guest}"
-    emailaddress="${emailaddress:-vps-offline}"
-    authorize_native
-    render_page "success" ""
-  fi
-
-  # Rate limit: 5 wrong PINs = 5 min (300s) cooldown in /tmp/ RAM
+  # Rate limit: 5 wrong attempts = 5 min (300s) cooldown in /tmp/ RAM
   RL_ID=$(printf '%s' "${clientmac:-$clientip}" | tr -cd '0-9A-Fa-f.')
   RL_FILE="/tmp/nds_rl_${RL_ID:-unknown}"
   NOW=$(date +%s)
@@ -86,34 +80,48 @@ generate_splash_sequence() {
 
   if [ "${TRIES:-0}" -ge 5 ]; then
     LEFT=$(( (300 - (NOW - LAST_TS) + 59) / 60 ))
-    render_page "login" "Too many wrong PIN attempts. Try again in ${LEFT} min."
+    render_page "login" "Too many failed attempts. Try again in ${LEFT} min." "$CUR_MODE"
   fi
 
   # Form submitted?
-  if [ -n "$guestpin" ] || [ -n "$username" ] || [ -n "$emailaddress" ]; then
-    if [ -z "$username" ] || [ -z "$emailaddress" ]; then
-      render_page "login" "Please enter your name and email."
+  if [ -n "$guestpin" ] || [ -n "$memberpass" ] || [ -n "$username" ] || [ -n "$emailaddress" ]; then
+    # Fail-open if VPS env not configured
+    if [ -z "$VPS_BASE_URL" ] || [ -z "$API_SECRET" ]; then
+      authorize_native
+      render_page "success" "" "$CUR_MODE"
     fi
 
-    if [ "$guestpin" != "$LIVE_PIN" ]; then
-      TRIES=$(( ${TRIES:-0} + 1 ))
-      echo "$TRIES $NOW" > "$RL_FILE"
-      if [ "$TRIES" -ge 5 ]; then
-        render_page "login" "Too many wrong PIN attempts. Try again in 5 min."
+    POST_DATA="mode=$(urlencode "$CUR_MODE")&username=$(urlencode "$username")&emailaddress=$(urlencode "$emailaddress")&guestpin=$(urlencode "$guestpin")&password=$(urlencode "$memberpass")&ip=$(urlencode "$clientip")&mac=$(urlencode "$clientmac")"
+    RESP=$(wget -4 -q -T 4 --post-data="$POST_DATA" -O- "${VPS_BASE_URL}/api/verify?secret=${API_SECRET}" 2>/dev/null)
+
+    # Fail-open if Oracle VPS is unreachable
+    if [ -z "$RESP" ]; then
+      username="${username:-guest}"
+      emailaddress="${emailaddress:-vps-offline}"
+      authorize_native
+      render_page "success" "" "$CUR_MODE"
+    fi
+
+    if [ "$RESP" = "OK" ]; then
+      rm -f "$RL_FILE"
+      authorize_native
+      if [ "$ndsstatus" = "authenticated" ]; then
+        render_page "success" "" "$CUR_MODE"
+      else
+        render_page "login" "Session expired. Please try again." "$CUR_MODE"
       fi
-      render_page "login" "Incorrect Guest PIN. Please try again."
     fi
 
-    rm -f "$RL_FILE"
-    authorize_native
-    if [ "$ndsstatus" = "authenticated" ]; then
-      render_page "success" ""
-    else
-      render_page "login" "Session expired. Please try again."
+    TRIES=$(( ${TRIES:-0} + 1 ))
+    echo "$TRIES $NOW" > "$RL_FILE"
+    ERR_TEXT="${RESP#ERR:}"
+    if [ "$TRIES" -ge 5 ]; then
+      ERR_TEXT="Too many failed attempts. Try again in 5 min."
     fi
+    render_page "login" "$ERR_TEXT" "$CUR_MODE"
   fi
 
-  render_page "login" ""
+  render_page "login" "" "$CUR_MODE"
 }
 
 landing_page() {
@@ -132,5 +140,5 @@ ndscustomimages=""
 ndscustomfiles=""
 ndsparamlist="$ndsparamlist $ndscustomparams $ndscustomimages $ndscustomfiles"
 
-additionalthemevars="username emailaddress guestpin"
+additionalthemevars="authmode username emailaddress guestpin memberpass"
 fasvarlist="$fasvarlist $additionalthemevars"

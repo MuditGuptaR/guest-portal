@@ -7,7 +7,13 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:2026:8080"
+    volumes:
+      - guest_portal_data:/app/data
     environment:
       PORT: ${PORT:-8080}
       GUEST_PIN: ${GUEST_PIN:-2026}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMeAdmin123}
       API_SECRET: ${API_SECRET:-ChangeMeRouterSecret987}
+
+volumes:
+  guest_portal_data:
