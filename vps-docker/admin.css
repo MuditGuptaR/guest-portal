@@ -4,10 +4,13 @@
   --field: #f8f9fb;
   --text: #18181b;
   --muted: #52525b;
+  --ph: #71717a;
   --bdr: #e4e4e7;
+  --bhover: #a1a1aa;
   --accent: #0066cc;
   --ahover: #0052a3;
   --atint: #eef5ff;
+  --ring: rgba(0, 102, 204, 0.22);
   --pintxt: #0066cc;
   --danger: #dc2626;
   --dhover: #b91c1c;
@@ -24,10 +27,13 @@
     --field: #27272a;
     --text: #f4f4f5;
     --muted: #a1a1aa;
+    --ph: #a1a1aa;
     --bdr: #27272a;
+    --bhover: #52525b;
     --accent: #2563eb;
     --ahover: #1d4ed8;
     --atint: rgba(59, 130, 246, 0.18);
+    --ring: rgba(59, 130, 246, 0.32);
     --pintxt: #60a5fa;
     --danger: #dc2626;
     --dhover: #b91c1c;
@@ -44,14 +50,32 @@
   padding: 0;
 }
 
+::selection {
+  background: var(--atint);
+  color: var(--pintxt);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
   min-height: 100vh;
-  padding: 24px 16px;
+  min-height: 100dvh;
+  padding:
+    max(24px, env(safe-area-inset-top))
+    max(16px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom))
+    max(16px, env(safe-area-inset-left));
+  font-size: 14px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  caret-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; }
 }
 
 .wrap {
@@ -69,7 +93,7 @@ body {
 .card {
   background: var(--surface);
   border-radius: 16px;
-  padding: 22px;
+  padding: clamp(18px, 4vw, 22px);
   box-shadow: var(--shadow);
 }
 
@@ -82,9 +106,9 @@ body {
 }
 
 h1 {
-  font-size: 21px;
+  font-size: 22px;
   font-weight: 650;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 h2 {
@@ -112,24 +136,29 @@ h2 {
 }
 
 input {
-  height: 40px;
+  height: 42px;
   padding: 0 12px;
   border-radius: 9px;
   border: 1px solid var(--bdr);
   background: var(--field);
   color: var(--text);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
   outline: none;
+  appearance: none;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
 }
 
+input::placeholder { color: var(--ph); }
+input:hover { border-color: var(--bhover); }
 input:focus {
   border-color: var(--accent);
   background: var(--surface);
+  box-shadow: 0 0 0 3px var(--ring);
 }
 
 button {
-  height: 40px;
+  height: 42px;
   padding: 0 14px;
   border: 0;
   border-radius: 9px;
@@ -139,10 +168,12 @@ button {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.14s ease;
+  transition: background-color 0.14s ease, opacity 0.14s ease;
 }
 
 button:hover { background: var(--ahover); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: 0.65; cursor: not-allowed; }
 
 button.sec {
   background: var(--field);
@@ -150,7 +181,7 @@ button.sec {
   border: 1px solid var(--bdr);
 }
 
-button.sec:hover { border-color: var(--muted); }
+button.sec:hover { border-color: var(--bhover); }
 
 button.del { background: var(--danger); }
 button.del:hover { background: var(--dhover); }
@@ -165,6 +196,7 @@ button.sm {
 .pin {
   font-size: 26px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.14em;
   color: var(--pintxt);
   padding: 6px 14px;
@@ -180,6 +212,7 @@ table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 th, td {

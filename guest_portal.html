@@ -122,6 +122,7 @@
         ew.classList.toggle('hidden',isMem);ei.disabled=isMem;ei.required=!isMem;
         pw.classList.toggle('hidden',isMem);pi.disabled=isMem;pi.required=!isMem;
         mw.classList.toggle('hidden',!isMem);mi.disabled=!isMem;mi.required=isMem;
+        if(e)e.textContent='';
       }
       tPin.addEventListener('click',function(){setMode('pin');});
       tMem.addEventListener('click',function(){setMode('member');});
@@ -134,6 +135,7 @@
           var s=inp.type==='password';
           inp.type=s?'text':'password';
           btn.setAttribute('aria-pressed',s?'true':'false');
+          btn.setAttribute('aria-label',(s?'Hide ':'Show ')+(inp.id==='guestpin'?'PIN':'password'));
         });
       });
       var f=document.getElementById('portal-form'),b=document.getElementById('submit-btn'),l=document.getElementById('submit-label');
