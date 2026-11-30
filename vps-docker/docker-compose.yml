@@ -1,0 +1,13 @@
+services:
+  guest-portal:
+    build:
+      context: ..
+      dockerfile: vps-docker/Dockerfile
+    container_name: guest-portal
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2026:8080"
+    environment:
+      PORT: ${PORT:-8080}
+      GUEST_PIN: ${GUEST_PIN:-2026}
+      API_SECRET: ${API_SECRET:-ChangeMeRouterSecret987}

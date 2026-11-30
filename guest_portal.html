@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Guest Wi-Fi</title>
+  <style>
+    :root{--bg:#f4f5f7;--surface:#fff;--field:#f8f9fb;--text:#18181b;--muted:#52525b;--ph:#71717a;--border:#d4d4d8;--bhover:#a1a1aa;--accent:#0066cc;--ahover:#0052a3;--atint:#eef5ff;--ring:rgba(0,102,204,.22);--ebg:#fef2f2;--etxt:#b91c1c;--ebdr:#fecaca;--sbg:#ecfdf5;--stxt:#15803d;--hover:rgba(0,0,0,.04);--shadow:0 14px 36px -8px rgba(15,23,42,.10),0 2px 6px -1px rgba(15,23,42,.05)}
+    @media(prefers-color-scheme:dark){:root{--bg:#09090b;--surface:#18181b;--field:#27272a;--text:#f4f4f5;--muted:#a1a1aa;--ph:#a1a1aa;--border:#3f3f46;--bhover:#52525b;--accent:#3b82f6;--ahover:#2563eb;--atint:rgba(59,130,246,.18);--ring:rgba(59,130,246,.32);--ebg:rgba(239,68,68,.14);--etxt:#fca5a5;--ebdr:rgba(239,68,68,.35);--sbg:rgba(34,197,94,.16);--stxt:#4ade80;--hover:rgba(255,255,255,.08);--shadow:0 16px 40px -8px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.06)}}
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    ::selection{background:var(--atint);color:var(--accent)}
+    html{-webkit-text-size-adjust:100%}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));-webkit-font-smoothing:antialiased;caret-color:var(--accent)}
+    @media(max-height:540px){body{align-items:flex-start}}
+    .card{width:100%;max-width:400px;background:var(--surface);border-radius:16px;padding:clamp(24px,5vw,32px) clamp(20px,5vw,28px);box-shadow:var(--shadow);animation:enter .24s cubic-bezier(.22,1,.36,1) both}
+    @keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+    @media(prefers-reduced-motion:reduce){.card{animation:none}*{transition-duration:.01ms!important}}
+    .header-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+    .header-icon{flex-shrink:0;color:var(--accent)}
+    .header-icon.success{color:var(--stxt)}
+    h1{font-size:clamp(20px,4.5vw,22px);font-weight:650;letter-spacing:-.025em;line-height:1.25}
+    .subtitle{font-size:14px;color:var(--muted);line-height:1.45;margin-bottom:22px}
+    .error-banner{display:block;background:var(--ebg);color:var(--etxt);border:1px solid var(--ebdr);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:500;line-height:1.4;margin-bottom:16px;text-align:center}
+    .error-banner:empty{display:none}
+    .field{margin-bottom:14px}
+    label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+    .input-wrap{position:relative;display:flex;align-items:center}
+    input[type=text],input[type=email],input[type=password]{width:100%;height:46px;padding:0 14px;font-family:inherit;font-size:16px;color:var(--text);background:var(--field);border:1px solid var(--border);border-radius:10px;outline:none;appearance:none;transition:border-color .14s,box-shadow .14s,background-color .14s}
+    .input-wrap input{padding-right:46px}
+    input::placeholder{color:var(--ph)}
+    input:hover{border-color:var(--bhover)}
+    input:focus{background:var(--surface);border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+    .toggle-pin{position:absolute;right:4px;width:38px;height:38px;border:0;border-radius:8px;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+    .toggle-pin:hover{color:var(--text);background:var(--hover)}
+    .toggle-pin:focus-visible,.submit-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .submit-btn{width:100%;height:48px;margin-top:8px;border:0;border-radius:10px;background:var(--accent);color:#fff;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:background-color .14s,transform .08s}
+    .submit-btn:hover{background:var(--ahover)}
+    .submit-btn:active{transform:scale(.99)}
+    .submit-btn:disabled{opacity:.72;cursor:not-allowed;transform:none}
+    .spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:spin .65s linear infinite}
+    .submit-btn.loading .spinner{display:inline-block}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    [data-state=success] #login-view,[data-state=login] #success-view{display:none}
+  </style>
+</head>
+<body data-state="{{STATE}}">
+  <main class="card">
+    <div id="login-view">
+      <div class="header-row">
+        <svg class="header-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+        <h1>Guest Wi-Fi</h1>
+      </div>
+      <p class="subtitle">Enter your details and the guest PIN to connect.</p>
+      <div id="err" class="error-banner" role="alert">{{ERROR}}</div>
+      <form id="portal-form" method="GET" action="/opennds_preauth/">
+        <input type="hidden" name="fas" value="{{FAS}}" />
+        <div class="field">
+          <label for="username">Full Name</label>
+          <input id="username" name="username" type="text" value="{{USERNAME}}" placeholder="Alex Sharma" autocomplete="name" autocapitalize="words" required />
+        </div>
+        <div class="field">
+          <label for="emailaddress">Email Address</label>
+          <input id="emailaddress" name="emailaddress" type="email" value="{{EMAIL}}" placeholder="alex@example.com" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" required />
+        </div>
+        <div class="field">
+          <label for="guestpin">Guest PIN</label>
+          <div class="input-wrap">
+            <input id="guestpin" name="guestpin" type="password" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" placeholder="Enter PIN" required />
+            <button type="button" id="toggle-pin" class="toggle-pin" aria-label="Show PIN" aria-pressed="false">
+              <svg id="eye-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg id="eye-closed" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>
+            </button>
+          </div>
+        </div>
+        <button id="submit-btn" class="submit-btn" type="submit">
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="submit-label">Connect to Internet</span>
+        </button>
+      </form>
+    </div>
+    <div id="success-view">
+      <div class="header-row">
+        <svg class="header-icon success" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+        <h1>You're Connected!</h1>
+      </div>
+      <p class="subtitle">Your device now has internet access. You can close this window.</p>
+    </div>
+  </main>
+  <script>
+    (function(){
+      var e=document.getElementById('err');
+      if(e&&e.textContent.indexOf('{{')!==-1)e.textContent='';
+      if(document.body.getAttribute('data-state').indexOf('{{')!==-1)document.body.setAttribute('data-state','login');
+      ['username','emailaddress'].forEach(function(id){var el=document.getElementById(id);if(el&&el.value.indexOf('{{')!==-1)el.value='';});
+      var p=document.getElementById('guestpin'),t=document.getElementById('toggle-pin'),o=document.getElementById('eye-open'),c=document.getElementById('eye-closed');
+      if(p&&t){t.addEventListener('click',function(){var s=p.type==='password';p.type=s?'text':'password';t.setAttribute('aria-pressed',s?'true':'false');t.setAttribute('aria-label',s?'Hide PIN':'Show PIN');o.style.display=s?'none':'block';c.style.display=s?'block':'none';});}
+      var f=document.getElementById('portal-form'),b=document.getElementById('submit-btn'),l=document.getElementById('submit-label');
+      if(f&&b){f.addEventListener('submit',function(){b.disabled=true;b.classList.add('loading');if(l)l.textContent='Connecting...';});}
+    })();
+  </script>
+</body>
+</html>
