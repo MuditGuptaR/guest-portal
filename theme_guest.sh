@@ -115,8 +115,13 @@ generate_splash_sequence() {
     TRIES=$(( ${TRIES:-0} + 1 ))
     echo "$TRIES $NOW" > "$RL_FILE"
     ERR_TEXT="${RESP#ERR:}"
-    if [ "$TRIES" -ge 5 ]; then
+    REMAINING=$(( 5 - TRIES ))
+    if [ "$REMAINING" -le 0 ]; then
       ERR_TEXT="Too many failed attempts. Try again in 5 min."
+    elif [ "$REMAINING" -eq 1 ]; then
+      ERR_TEXT="${ERR_TEXT} (1 attempt left)"
+    else
+      ERR_TEXT="${ERR_TEXT} (${REMAINING} attempts left)"
     fi
     render_page "login" "$ERR_TEXT" "$CUR_MODE"
   fi
