@@ -202,7 +202,7 @@ class Handler(BaseHTTPRequestHandler):
                         self._send(200, "text/plain", "ERR:Enter username and password.")
                         return
                     row = conn.execute(
-                        "SELECT pw_salt, pw_hash, active FROM users WHERE username=?",
+                        "SELECT pw_salt, pw_hash, active FROM users WHERE LOWER(username)=LOWER(?)",
                         (username,),
                     ).fetchone()
                     if not row or not row["active"] or not verify_password(password, row["pw_salt"], row["pw_hash"]):
@@ -282,6 +282,9 @@ class Handler(BaseHTTPRequestHandler):
                     p = str(data.get("password", ""))
                     if not u or not p:
                         self._send_json(400, {"error": "Username and password required."})
+                        return
+                    if conn.execute("SELECT 1 FROM users WHERE LOWER(username)=LOWER(?)", (u,)).fetchone():
+                        self._send_json(409, {"error": f"User '{u}' already exists."})
                         return
                     salt, pwh = hash_password(p)
                     try:

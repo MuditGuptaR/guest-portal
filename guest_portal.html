@@ -119,6 +119,8 @@
         lbl.textContent=isMem?'Username':'Full Name';
         u.placeholder=isMem?'Enter username':'Alex Sharma';
         u.autocomplete=isMem?'username':'name';
+        u.autocapitalize=isMem?'off':'words';
+        u.spellcheck=!isMem;
         ew.classList.toggle('hidden',isMem);ei.disabled=isMem;ei.required=!isMem;
         pw.classList.toggle('hidden',isMem);pi.disabled=isMem;pi.required=!isMem;
         mw.classList.toggle('hidden',!isMem);mi.disabled=!isMem;mi.required=isMem;
